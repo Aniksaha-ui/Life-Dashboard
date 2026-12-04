@@ -18,7 +18,11 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(`${baseUrl()}${path}`, { ...init, headers: { Accept: "application/json", ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), Authorization: `Bearer ${token}`, ...init?.headers } });
   const payload = await response.json().catch(() => null);
   if (isUnauthenticatedResponse(response, payload)) { endUnauthenticatedSession(); throw new Error("Your session has expired. Please sign in again."); }
-  if (!response.ok || payload?.isExecute !== "success") throw new Error(payload?.msg || payload?.message || "Unable to complete the training request.");
+  if (!response.ok || payload?.isExecute !== "success") {
+    const errors = payload?.errors as Record<string, unknown> | undefined;
+    const firstError = errors && Object.values(errors).flat().find((value) => typeof value === "string");
+    throw new Error(typeof firstError === "string" ? firstError : payload?.msg || payload?.message || (response.status === 413 ? "The image exceeds the server upload limit." : "Unable to complete the training request."));
+  }
   return (payload?.data ?? payload) as T;
 };
 

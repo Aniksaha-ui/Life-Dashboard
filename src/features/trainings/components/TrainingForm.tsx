@@ -58,11 +58,17 @@ export function TrainingForm({
       setImageError("Choose an image to upload.");
       return;
     }
+    if (image && image.size > 5 * 1024 * 1024) {
+      setImageError("Image must be 5 MB or smaller.");
+      return;
+    }
     setImageError("");
     setSaving(true);
     try {
       await onSave(values, training?.id, image);
       onClose();
+    } catch {
+      // The page displays the API error and keeps the form open.
     } finally {
       setSaving(false);
     }
@@ -118,6 +124,7 @@ export function TrainingForm({
               />
             </div>
           </OutlinedField>
+          <p className="mt-1 text-xs text-slate-500">Maximum image size: 5 MB. Server limits may be lower.</p>
           {imageError ? <p className="mt-1 text-xs font-medium text-rose-600">{imageError}</p> : null}
         </div>
         <OutlinedField label="Description" className="sm:col-span-2">

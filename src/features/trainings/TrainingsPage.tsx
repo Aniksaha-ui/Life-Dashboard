@@ -13,6 +13,7 @@ const visible = (status: TrainingApiItem["status"]) => Number(status) === 1;
 function Cover({ imageUrl, title }: { imageUrl?: string | null; title: string }) {
   const [failed, setFailed] = useState(false);
   const src = resolveBlogImageUrl(imageUrl);
+  useEffect(() => { setFailed(false); }, [src]);
   if (!src || failed) return <Award className="h-5 w-5 text-primary-700" aria-label={title} />;
   return <img src={src} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />;
 }
