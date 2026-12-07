@@ -22,7 +22,6 @@ import {
   buildCalendarDays,
   CalendarSelect,
   updateCalendarMonth,
-  updateDatePreserveDay,
 } from "./calendarShared";
 
 export interface DateRange {
@@ -448,43 +447,10 @@ export function DateRangePicker({
 
   const handleLeftMonthChange = (newMonth: Date) => {
     setLeftMonth(newMonth);
-
-    if (value.startDate) {
-      const nextStartDate = updateDatePreserveDay(value.startDate, newMonth);
-      let nextEndDate = value.endDate;
-
-      if (
-        nextEndDate &&
-        isAfter(parseISO(nextStartDate), parseISO(nextEndDate))
-      ) {
-        nextEndDate = nextStartDate;
-      }
-
-      onChange({
-        startDate: nextStartDate,
-        endDate: nextEndDate,
-      });
-    }
   };
 
   const handleRightMonthChange = (newMonth: Date) => {
     setRightMonth(newMonth);
-
-    if (value.endDate) {
-      let nextEndDate = updateDatePreserveDay(value.endDate, newMonth);
-
-      if (
-        value.startDate &&
-        isBefore(parseISO(nextEndDate), parseISO(value.startDate))
-      ) {
-        nextEndDate = value.startDate;
-      }
-
-      onChange({
-        startDate: value.startDate,
-        endDate: nextEndDate,
-      });
-    }
   };
 
   const endMinDateStr =

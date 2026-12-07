@@ -60,6 +60,16 @@ export interface DashboardFiltersParams {
   data_type?: "my" | "all";
 }
 
+const PERIOD_LABEL_MAP: Record<string, string> = {
+  today: "Today",
+  last_day: "Last Day",
+  this_week: "This Week",
+  this_month: "This Month",
+  "7d": "Past 7 Days",
+  "30d": "Past 30 Days",
+  custom: "Custom Range",
+};
+
 export function useDashboardFilters(initialPeriod = "this_month") {
   const [selectedPeriod, setSelectedPeriod] = useState(initialPeriod);
   const [selectedSector, setSelectedSector] = useState("All");
@@ -104,17 +114,6 @@ export function useDashboardFilters(initialPeriod = "this_month") {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Filter labels mapping for display
-  const periodLabelMap: Record<string, string> = {
-    today: "Today",
-    last_day: "Last Day",
-    this_week: "This Week",
-    this_month: "This Month",
-    "7d": "Past 7 Days",
-    "30d": "Past 30 Days",
-    custom: "Custom Range",
-  };
-
   const selectedPeriodLabel = useMemo(() => {
     if (selectedPeriod === "custom") {
       if (customDateRange.from && customDateRange.to) {
@@ -122,8 +121,8 @@ export function useDashboardFilters(initialPeriod = "this_month") {
       }
       return "Custom Range";
     }
-    return periodLabelMap[selectedPeriod] || "This Month";
-  }, [selectedPeriod, customDateRange, periodLabelMap]);
+    return PERIOD_LABEL_MAP[selectedPeriod] || "This Month";
+  }, [selectedPeriod, customDateRange]);
 
   const queryParams = useMemo(() => {
     const { from, to } = getDatesForPeriod(selectedPeriod, customDateRange);

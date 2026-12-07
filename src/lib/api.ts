@@ -28,6 +28,10 @@ export const logoutDueToSessionExpiry = (message?: string) => {
   handleLogout(message);
 };
 
+export const resetLogoutState = () => {
+  isLoggingOut = false;
+};
+
 // Create axios instance
 const instance: AxiosInstance = axios.create({
   baseURL,

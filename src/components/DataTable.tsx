@@ -72,7 +72,7 @@ export function DataTable<TData, TValue>({
   onRowClick,
   filterColumnName,
   filterActions,
-  hideToolbarDateFilter = false,
+  hideToolbarDateFilter = true,
   toolbarEndContent,
   viewButtonLabel = "View Column",
   filterExtension,

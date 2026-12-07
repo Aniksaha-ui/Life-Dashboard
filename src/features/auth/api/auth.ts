@@ -4,6 +4,7 @@ import { setCookie } from "../../../utils/cookie";
 import type { LoginFormValues } from "../validation/loginValidation";
 import { requestLogin, type ExpenseLoginResponse } from "./login";
 import { useQueryClient } from "@tanstack/react-query";
+import { resetLogoutState } from "../../../lib/api";
 
 const SESSION_COOKIE_DAYS = 45;
 const EXPENSE_AUTH_STORAGE_KEY = "travel-agency-admin-auth-session";
@@ -32,6 +33,7 @@ export const useLoginMutation = (options?: {
       ...options,
       showErrorToast: false,
       onSuccess: (data) => {
+        resetLogoutState();
         const session = resolveSession(data);
         queryClient.removeQueries({ queryKey: ["menu-permissions"] });
         setCookie("session_id", session.token, SESSION_COOKIE_DAYS);

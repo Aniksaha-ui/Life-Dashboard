@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
+import { api } from "../lib/api";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -25,6 +26,7 @@ export const useApiData = <TData, TVariables = any>(
       if (typeof url === "function") {
         return url();
       }
+      return api.get<TData>(url) as TData;
     },
     enabled: options?.enabled ?? true,
     staleTime: options?.staleTime ?? 0,
