@@ -1,6 +1,7 @@
 import {
   BarChart3,
   CalendarDays,
+  CalendarRange,
   Flame,
   GitCompareArrows,
   PieChart,
@@ -53,6 +54,15 @@ export const reports: ReportDefinition[] = [
       "Compare the categories driving the most expense volume and contribution.",
     endpoint: "/reports/category-breakdown",
     icon: PieChart,
+    supportsDateRange: true,
+  },
+  {
+    id: "category-weekly",
+    title: "Weekly Category Report",
+    description:
+      "Pick categories and see how much each one spent in every week of a date range.",
+    endpoint: "/reports/category-weekly-analysis",
+    icon: CalendarRange,
     supportsDateRange: true,
   },
   {

@@ -6,6 +6,7 @@ export type ReportId =
   | "account-balances"
   | "burn-rate-analysis"
   | "category-breakdown"
+  | "category-weekly"
   | "category-usage-analysis"
   | "current-vs-previous-month-analysis"
   | "daywise-expenses"

@@ -30,6 +30,7 @@ import {
 } from "../features/report-delivery";
 import {
   AccountBalancesReportPage,
+  CategoryWeeklyPage,
   BurnRateAnalysisPage,
   CategoryBreakdownPage,
   FinancialOverviewPage,
@@ -141,6 +142,10 @@ const routes: RouteObject[] = [
               {
                 path: "reports/category-breakdown",
                 element: <CategoryBreakdownPage />,
+              },
+              {
+                path: "reports/category-weekly",
+                element: <CategoryWeeklyPage />,
               },
               {
                 path: "reports/account-balances",
