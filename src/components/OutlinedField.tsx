@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 export const outlinedControlClass =
   "h-6 w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:bg-transparent focus:shadow-none";
@@ -11,3 +11,12 @@ export function OutlinedField({ label, className = "", children }: { label: stri
     </label>
   );
 }
+
+// Native date inputs only open from their tiny icon; this opens the calendar from a click anywhere on the field.
+export const openDatePicker = (event: MouseEvent<HTMLInputElement>) => {
+  try {
+    event.currentTarget.showPicker();
+  } catch {
+    // Older browsers: the native icon still works.
+  }
+};

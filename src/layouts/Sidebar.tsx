@@ -24,6 +24,9 @@ import {
   BellRing,
   Play,
   ListTree,
+  Sunrise,
+  ListChecks,
+  ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -47,6 +50,9 @@ const navItems = [
     label: "Recurring Expenses",
   },
   { group: "Money", to: "/budgets", icon: WalletCards, label: "Budgets" },
+  { group: "Life", to: "/daily-briefing", icon: Sunrise, label: "Daily Briefing" },
+  { group: "Life", to: "/tasks-habits", icon: ListChecks, label: "Tasks & Habits" },
+  { group: "Life", to: "/document-vault", icon: ShieldCheck, label: "Document Vault" },
   {
     group: "Portfolio",
     icon: Briefcase,

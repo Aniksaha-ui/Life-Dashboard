@@ -16,11 +16,14 @@ import { BlogPreviewPage, BlogsPage } from "../features/blogs";
 import BlogEditorPage from "../features/blogs/BlogEditorPage";
 import { BudgetsPage } from "../features/budgets";
 import { CategoriesPage } from "../features/categories";
+import { DailyBriefingPage } from "../features/daily-briefing";
+import { DocumentVaultPage } from "../features/document-vault";
 import { ExpenseTransactionsPage } from "../features/expense-transactions";
 import { ExperiencesPage } from "../features/experiences";
 import { FileManagerPage } from "../features/file-manager";
 import { FinancialIntelligencePage } from "../features/financial-intelligence";
 import { MenuItemsPage } from "../features/menu-items";
+import { TasksHabitsPage } from "../features/tasks-habits";
 import { ProjectsPage } from "../features/projects";
 import { PublicationsPage } from "../features/publications";
 import { RecurringExpensesPage } from "../features/recurring-expenses";
@@ -108,6 +111,9 @@ const routes: RouteObject[] = [
                 element: <RecurringExpensesPage />,
               },
               { path: "budgets", element: <BudgetsPage /> },
+              { path: "daily-briefing", element: <DailyBriefingPage /> },
+              { path: "tasks-habits", element: <TasksHabitsPage /> },
+              { path: "document-vault", element: <DocumentVaultPage /> },
               { path: "blogs", element: <BlogsPage /> },
               { path: "blogs/new", element: <BlogEditorPage /> },
               { path: "blogs/:blogId/edit", element: <BlogEditorPage /> },

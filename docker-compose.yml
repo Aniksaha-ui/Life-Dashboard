@@ -1,0 +1,10 @@
+services:
+  life-dashboard:
+    build:
+      context: .
+      args:
+        VITE_BASE_URL: ${LIFE_DASHBOARD_API_URL:-https://expense-backend.infinitycodehubltd.com/public/api/}
+        VITE_IMAGE_URL: ${LIFE_DASHBOARD_IMAGE_URL:-https://expense-backend.infinitycodehubltd.com/public/storage/}
+    ports:
+      - "${LIFE_DASHBOARD_PORT:-8080}:80"
+    restart: unless-stopped
