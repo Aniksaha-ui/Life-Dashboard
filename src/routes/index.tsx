@@ -6,6 +6,7 @@ import {
 import { PageLoadingState } from "../components/PageLoadingState";
 import { RouteNotFound } from "../components/RouteNotFound";
 import { AccountsPage } from "../features/accounts";
+import { AchievementsPage } from "../features/achievements";
 import {
   AuthGuard,
   GuestGuard,
@@ -119,6 +120,7 @@ const routes: RouteObject[] = [
               { path: "blogs/:blogId/edit", element: <BlogEditorPage /> },
               { path: "blogs/:blogId", element: <BlogPreviewPage /> },
               { path: "experiences", element: <ExperiencesPage /> },
+              { path: "achievements", element: <AchievementsPage /> },
               { path: "projects", element: <ProjectsPage /> },
               { path: "publications", element: <PublicationsPage /> },
               { path: "testimonials", element: <TestimonialsPage /> },

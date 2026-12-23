@@ -27,6 +27,7 @@ export const KNOWN_APP_PATHS = [
   "/blogs",
   "/publications",
   "/experiences",
+  "/achievements",
   "/projects",
   "/testimonials",
   "/trainings",
