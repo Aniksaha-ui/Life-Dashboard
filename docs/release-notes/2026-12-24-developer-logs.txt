@@ -1,0 +1,198 @@
+RELEASE NOTES - DEVELOPER LOGS
+==============================
+
+Release date : 2026-12-24
+Frontend     : life-dashboard (React + Vite)
+Backend      : expense-tracker (Laravel)
+Live database: infirtlu_expense (MariaDB 11.4)
+
+
+1. SUMMARY
+----------
+A new page, /developer-logs, shows the server's errors and API requests inside
+the dashboard. One scheduled job copies the log files into the database every
+minute. A second job deletes old entries from the database once a day.
+
+Only users named in the backend .env file can open the page.
+
+The release adds two new tables. No existing table or data is changed.
+
+
+2. WHAT IS NEW
+--------------
+  - Log list, newest first, 50 per page.
+  - Search by message, details or trace ID.
+  - Filter by level (error, warning, info and so on).
+  - Click a message to see the full details or stack trace.
+  - "Developer Logs" in the sidebar, shown only to allowed users. The server
+    refuses everyone else, even if they know the address.
+
+
+3. HOW THE JOBS WORK
+--------------------
+  Read job    developer-logs:import      every minute
+              Reads only new lines from storage/logs/*.log. An entry is not
+              stored twice. Entries older than the retention time are skipped.
+
+  Delete job  model:prune (DeveloperLog) daily at 03:00 UTC (09:00 Dhaka)
+              Deletes database entries older than 14 days.
+              It does NOT delete the log files on the server.
+
+
+4. SETTINGS (backend .env)
+--------------------------
+  DEVELOPER_EMAILS=first@example.com,second@example.com
+  DEVELOPER_LOG_RETENTION_DAYS=14
+
+  Both are optional.
+  - DEVELOPER_EMAILS: login emails, separated by commas. When it is empty, only
+    the site owner can open the page (user id 1, whose email must match
+    MENU_MANAGER_EMAIL). When it is filled in, only the listed emails can, so
+    include the owner's email too.
+  - DEVELOPER_LOG_RETENTION_DAYS: days to keep entries. Default 14.
+
+  Logs can show amounts, notes and other request data. Passwords and tokens in
+  API request entries are hidden. Only add people you trust.
+
+
+5. DATABASE CHANGES FOR LIVE
+----------------------------
+Do NOT run a plain "php artisan migrate" on live. Older migrations are not
+recorded there and can stop with "table already exists".
+
+Back up the database first, then use ONE of these two ways, not both.
+
+WAY A - Terminal, after uploading the backend code:
+
+  php artisan migrate --path=database/migrations/2026_12_24_000002_create_developer_logs_tables.php --force
+
+WAY B - phpMyAdmin: open infirtlu_expense, open the SQL tab, paste everything
+between the BEGIN and END lines, and run it ONCE.
+
+-- BEGIN SQL ---------------------------------------------------------------
+
+-- STEP 1: the log entries
+CREATE TABLE `developer_logs` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `logged_at` datetime NOT NULL,
+  `level` varchar(20) NOT NULL,
+  `source` varchar(150) NOT NULL,
+  `trace_id` varchar(64) DEFAULT NULL,
+  `message` varchar(1000) NOT NULL,
+  `details` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `developer_logs_level_logged_at_index` (`level`,`logged_at`),
+  KEY `developer_logs_logged_at_index` (`logged_at`),
+  KEY `developer_logs_trace_id_index` (`trace_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- STEP 2: how far each log file has been read
+CREATE TABLE `developer_log_files` (
+  `name` varchar(150) NOT NULL,
+  `position` bigint(20) UNSIGNED NOT NULL,
+  `head_hash` char(40) NOT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- STEP 3: tell Laravel this migration is done, so it never repeats it
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT '2026_12_24_000002_create_developer_logs_tables', COALESCE(MAX(`batch`), 0) + 1
+FROM `migrations`;
+
+-- END SQL -----------------------------------------------------------------
+
+Check it worked:
+
+  SHOW TABLES LIKE 'developer_log%';     (2 rows)
+
+
+6. DEPLOYMENT STEPS
+-------------------
+  Before you start: this release builds on the achievement module and the
+  security fixes. routes/api.php needs both. If they are not live yet, upload
+  the full app, config, database and routes folders, and run the SQL from
+  2026-12-24-achievement-module.txt first.
+  Never upload your local .env, bootstrap/cache or storage folder.
+
+  1. Back up the live database and the live files.
+  2. Check MENU_MANAGER_EMAIL in the live .env. It must be the login email of
+     user id 1. Add the settings from section 4 if you need them.
+  3. If you use WAY B, run the SQL now.
+  4. Upload the backend code. Changed or new files:
+       app/Console/Commands/ImportDeveloperLogs.php           (new)
+       app/Http/Controllers/Api/DeveloperLogController.php    (new)
+       app/Http/Middleware/EnsureDeveloper.php                (new)
+       app/Models/DeveloperLog.php                            (new)
+       app/Repository/Services/Menu/MenuPermissionService.php
+       config/developer_logs.php                              (new)
+       routes/api.php
+       routes/console.php
+       database/migrations/2026_12_24_000002_create_developer_logs_tables.php (new)
+  5. If you use WAY A, run its command now.
+  6. In the backend folder run:
+       php artisan config:cache
+       php artisan route:cache
+       php artisan developer-logs:import
+     The last command loads the existing logs and prints how many it stored.
+  7. Set up the cron job (section 7).
+  8. Build the frontend with "npm run build" and upload it.
+
+  No new packages.
+
+
+7. CRON JOB (cPanel > Cron Jobs)
+--------------------------------
+Replace /path/to/backend with the real folder in every command.
+
+First look for an existing job that contains "schedule:run".
+
+  It exists:
+    Nothing to add. It runs both new jobs. It must run every minute.
+
+  It does not exist, and you want ALL scheduled jobs. Every minute (* * * * *):
+    cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1
+
+    WARNING: this also starts the scheduled report emails and notifications.
+
+  It does not exist, and you want ONLY the log jobs. Add two jobs:
+    Every minute (* * * * *):
+    cd /path/to/backend && php artisan developer-logs:import >> /dev/null 2>&1
+
+    Once a day (0 3 * * *):
+    cd /path/to/backend && php artisan model:prune --model="App\Models\DeveloperLog" >> /dev/null 2>&1
+
+
+8. CHECKS AFTER RELEASE
+-----------------------
+  [ ] Reload with Ctrl+Shift+R. "Developer Logs" is in the sidebar.
+  [ ] The page lists entries, and the level filter and search work.
+  [ ] Clicking a message opens its details.
+  [ ] Wait two minutes and press Refresh. New entries appear, so cron works.
+  [ ] A user who is not allowed does not see the menu item.
+  [ ] In a private browser window, this address shows 403 Forbidden:
+      https://expense-backend.infinitycodehubltd.com/storage/logs/laravel.log
+      If it opens, anyone can read the logs. Put a file named .htaccess that
+      contains "Require all denied" in storage/logs.
+
+  Menu item missing: check the email settings in section 4, then run
+  "php artisan config:cache" again.
+  List is empty: run "php artisan developer-logs:import" and read its message.
+
+
+9. ROLLBACK
+-----------
+  1. Remove the log cron jobs, if you added the two separate ones.
+  2. Put the previous backend and frontend back.
+  3. Run "php artisan config:cache" and "php artisan route:cache".
+  The two new tables can stay. The previous code does not use them.
+
+
+10. KNOWN LIMITS
+----------------
+  - New entries take up to about a minute to appear.
+  - A failed API request is listed twice, because the app writes it to both
+    laravel.log and the daily api-trace file.
+  - There is no date filter and no manual delete button.
+  - Very long entries are cut at about 60,000 characters.
+  - laravel.log itself keeps growing. Empty it by hand when it gets large. The
+    read job handles an emptied file correctly.
