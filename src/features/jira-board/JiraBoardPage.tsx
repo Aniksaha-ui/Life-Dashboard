@@ -9,6 +9,7 @@ import { getJiraSettings } from "../achievements/api/queries";
 import { errorText, Field, fieldClass, outlineButton, primaryButton } from "../achievements/components/ui";
 import type { JiraSettings } from "../achievements/types";
 import { createJiraIssue, deleteJiraIssue, getJiraIssues, getJiraIssueTypes, getJiraProjects, getJiraTransitions, transitionJiraIssue, type JiraIssue, type JiraIssueType, type JiraProject, type JiraTransition, type NewJiraIssue } from "./api/queries";
+import { BulkTaskLog } from "./components/BulkTaskLog";
 import { EditIssueForm } from "./components/EditIssueForm";
 import { SpaceForm } from "./components/SpaceForm";
 import { TextToJira } from "./components/TextToJira";
@@ -70,6 +71,9 @@ export default function JiraBoardPage() {
     return () => { stale = true; };
   }, [connectionId, projectKey]);
 
+  // Cleared together with the switch, so one space never renders with the previous one's issue types.
+  const openSpace = (key: string) => { if (key === projectKey) return; setIssueTypes([]); setIssues([]); setProjectKey(key); };
+
   const loadIssues = useCallback(async () => {
     if (!connectionId || !projectKey) return;
     const isCurrent = () => current.current === `${connectionId}/${projectKey}`;
@@ -129,21 +133,23 @@ export default function JiraBoardPage() {
   return <div className="app-management-page space-y-6">
     <header className="app-page-header"><div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-[0.14em] text-primary-700">Jira work</p><h1 className="mt-2 flex items-center gap-3 font-bold tracking-tight text-slate-900"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-600 text-white shadow-sm"><SquareKanban className="h-5 w-5" /></span>Jira Board</h1><p className="mt-3 text-sm leading-6 text-slate-600">Create spaces, epics and tasks, turn plain text into Jira work, and update or remove issues.</p></div></header>
 
-    {connections.length === 0 ? <div className="text-center"><EmptyState title="No Jira connection yet" subtitle="Save your Jira site URL, email and API token first, then come back here." /><Link to="/achievements" className={primaryButton}>Connect Jira</Link></div> : <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    {connections.length === 0 ? <div className="text-center"><EmptyState title="No Jira connection yet" subtitle="Save your Jira site URL, email and API token first, then come back here." /><Link to="/achievements" className={primaryButton}>Connect Jira</Link></div> : <>
+    {projects.length > 0 && <BulkTaskLog key={connectionId} connectionId={Number(connectionId)} spaces={projects} openSpace={project && issueTypes.length ? { key: project.key, types: issueTypes, issues } : null} onCreated={() => void loadIssues()} />}
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
         <SelectDropdown label="Jira connection" value={connectionId} onChange={setConnectionId} options={connections.map((item) => ({ value: String(item.id), label: item.email, description: item.base_url }))} className="w-full lg:max-w-xs" />
-        <SelectDropdown label="Space" value={projectKey} onChange={setProjectKey} searchable options={[{ value: "", label: "All spaces" }, ...projects.map((item) => ({ value: item.key, label: item.name, badge: item.key }))]} className="w-full lg:max-w-xs" />
+        <SelectDropdown label="Space" value={projectKey} onChange={openSpace} searchable options={[{ value: "", label: "All spaces" }, ...projects.map((item) => ({ value: item.key, label: item.name, badge: item.key }))]} className="w-full lg:max-w-xs" />
         {!project && <button type="button" onClick={() => setSpaceOpen(true)} disabled={!connectionId} className={`${primaryButton} lg:ml-auto`}><Plus size={17} />New space</button>}
         {project && <div className="flex flex-wrap gap-3 lg:ml-auto">
           <button type="button" onClick={() => void loadIssues()} disabled={loading} className={outlineButton}><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh</button>
-          <button type="button" onClick={() => setTextOpen(true)} disabled={!taskType} className={outlineButton}><Sparkles size={16} />From text</button>
+          <button type="button" onClick={() => setTextOpen(true)} disabled={!taskType} className={outlineButton}><Sparkles size={16} />Generate epic</button>
           {epicType && <button type="button" onClick={() => openCreate(epicType)} className={outlineButton}><Plus size={17} />New epic</button>}
           <button type="button" onClick={() => openCreate()} disabled={!issueTypes.length} className={primaryButton}><Plus size={17} />New issue</button>
         </div>}
       </div>
 
       {!project ? (projects.length
-        ? <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{projects.map((item) => <li key={item.key}><button type="button" onClick={() => setProjectKey(item.key)} className="w-full rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-500 hover:bg-slate-50"><span className="block font-semibold text-slate-900">{item.name}</span><span className="mt-1 block text-xs text-slate-500">{item.key}{item.type ? ` · ${item.type.replace(/_/g, " ")}` : ""}</span></button></li>)}</ul>
+        ? <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{projects.map((item) => <li key={item.key}><button type="button" onClick={() => openSpace(item.key)} className="w-full rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-500 hover:bg-slate-50"><span className="block font-semibold text-slate-900">{item.name}</span><span className="mt-1 block text-xs text-slate-500">{item.key}{item.type ? ` · ${item.type.replace(/_/g, " ")}` : ""}</span></button></li>)}</ul>
         : <p className="py-10 text-center text-sm text-slate-500">{loading ? "Loading spaces…" : "No spaces are visible to this Jira account."}</p>)
       : <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
@@ -169,7 +175,7 @@ export default function JiraBoardPage() {
           </tbody>
         </table>
       </div>}
-    </section>}
+    </section></>}
 
     {spaceOpen && <SpaceForm connectionId={Number(connectionId)} onClose={() => setSpaceOpen(false)} onCreated={(space) => { setSpaceOpen(false); setProjects((rows) => [...rows, space]); setProjectKey(space.key); }} />}
     {textOpen && project && <TextToJira connectionId={Number(connectionId)} space={project} epicType={epicType} taskType={taskType} onClose={() => setTextOpen(false)} onCreated={() => void loadIssues()} />}
