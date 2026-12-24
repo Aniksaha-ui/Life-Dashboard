@@ -1,0 +1,174 @@
+RELEASE NOTES - ACHIEVEMENT MODULE
+==================================
+
+Release date : 2026-12-24
+Frontend     : life-dashboard (React + Vite)
+Backend      : expense-tracker (Laravel)
+Live database: infirtlu_expense (MariaDB 11.4)
+
+
+1. SUMMARY
+----------
+You can now save more than one Jira connection and choose which one to turn
+into achievements. Jira sign-in and AI drafts are also more reliable.
+
+The live database needs changes BEFORE the new code goes up:
+
+  - The table jira_generated_achievement_issue is missing. Without it,
+    "Sync & save drafts" and the generated drafts list fail.
+  - Only one Jira connection per user is allowed. This limit is removed.
+
+No existing data is changed or deleted. Take a backup first anyway.
+
+
+2. WHAT IS NEW
+--------------
+  - Several Jira connections per user, picked from a list, with
+    "+ New connection" to add another site or account.
+  - Finished Jira issues that nobody is assigned to are now included.
+    On a shared company Jira this can include other people's work, so review
+    drafts before approving them, or narrow them with the JQL filter.
+  - Drafts can use the real epic name in their title.
+
+Fixed
+  - Newer "scoped" Atlassian API tokens now work.
+  - Clearer messages for a wrong Jira site URL, email or token.
+
+
+3. WHAT THE MODULE DOES
+-----------------------
+  - Add, edit, view and delete achievements (workplace, personal, other).
+  - Paste up to 100 achievements at once, one per line.
+  - Filter by type, year or date range, with totals for each type.
+  - Export the filtered list to CSV.
+  - Import finished Jira work as AI-written drafts, then review, edit,
+    approve or delete them.
+
+
+4. ALSO IN THIS RELEASE: JIRA BOARD
+-----------------------------------
+A new page, /jira-board, ships in the same code and uses the same Jira
+connections. It lists and creates spaces, and creates, edits, moves and
+deletes issues. It can also create issues from pasted text.
+Changes made there go straight to the real Jira, and deleting is permanent.
+
+
+5. DATABASE CHANGES FOR LIVE
+----------------------------
+Do NOT run a plain "php artisan migrate" on live. The Jira tables already
+exist there, so it can stop with "table already exists". Use this SQL.
+
+  a. In phpMyAdmin, open infirtlu_expense and export a full backup
+     (structure AND data).
+  b. In STEP 3, replace your-login@example.com with your login email
+     (it appears once in each of the two statements).
+  c. Open the SQL tab, paste everything between the BEGIN and END lines,
+     and run it ONCE.
+
+-- BEGIN SQL ---------------------------------------------------------------
+
+-- STEP 1: table linking generated drafts to their Jira issues
+CREATE TABLE `jira_generated_achievement_issue` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `jira_generated_achievement_id` bigint(20) UNSIGNED NOT NULL,
+  `jira_issue_id` bigint(20) UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `jga_issue_unique` (`jira_generated_achievement_id`,`jira_issue_id`),
+  KEY `jga_issue_source_fk` (`jira_issue_id`),
+  CONSTRAINT `jga_issue_achievement_fk` FOREIGN KEY (`jira_generated_achievement_id`) REFERENCES `jira_generated_achievements` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `jga_issue_source_fk` FOREIGN KEY (`jira_issue_id`) REFERENCES `jira_issues` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- STEP 2: allow several Jira connections per user
+ALTER TABLE `jira_integrations`
+  ADD KEY `jira_integrations_user_id_index` (`user_id`),
+  DROP INDEX `jira_integrations_user_id_unique`;
+
+-- STEP 3: show both pages in your menu (skipped if already there)
+INSERT INTO `menu_items` (`user_id`, `title`, `path`, `icon`, `location`, `order`, `created_at`, `updated_at`)
+SELECT u.`id`, 'Achievements', '/achievements', 'Trophy', 'Portfolio', 9, NOW(), NOW()
+FROM `users` u
+WHERE u.`email` = 'your-login@example.com'
+  AND NOT EXISTS (SELECT 1 FROM `menu_items` m WHERE m.`user_id` = u.`id` AND m.`path` = '/achievements');
+
+INSERT INTO `menu_items` (`user_id`, `title`, `path`, `icon`, `location`, `order`, `created_at`, `updated_at`)
+SELECT u.`id`, 'Jira Board', '/jira-board', 'SquareKanban', 'Life', 22, NOW(), NOW()
+FROM `users` u
+WHERE u.`email` = 'your-login@example.com'
+  AND NOT EXISTS (SELECT 1 FROM `menu_items` m WHERE m.`user_id` = u.`id` AND m.`path` = '/jira-board');
+
+-- STEP 4: tell Laravel these migrations are done, so it never repeats them
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT n.`name`, (SELECT COALESCE(MAX(b.`batch`), 0) + 1 FROM `migrations` b)
+FROM (
+  SELECT '2026_10_15_000001_create_jira_integrations_table' AS `name`
+  UNION ALL SELECT '2026_10_15_000002_create_jira_achievement_records_tables'
+  UNION ALL SELECT '2026_12_24_000000_allow_multiple_jira_integrations_per_user'
+  UNION ALL SELECT '2026_12_24_000001_seed_jira_board_menu_item'
+) n
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = n.`name`);
+
+-- END SQL -----------------------------------------------------------------
+
+Check it worked:
+
+  SHOW TABLES LIKE 'jira_generated_achievement_issue';   (1 row)
+  SHOW INDEX FROM jira_integrations;    (no jira_integrations_user_id_unique)
+  SELECT user_id, title, path FROM menu_items
+    WHERE path IN ('/achievements', '/jira-board');      (your user is listed)
+
+If your user is not listed, the email in STEP 3 did not match. Correct it and
+run only STEP 3 again.
+
+
+6. DEPLOYMENT STEPS
+-------------------
+  1. Back up the live database and run the SQL in section 5.
+  2. Upload the backend code. Changed or new files:
+       app/Http/Controllers/Api/JiraAchievementController.php
+       app/Http/Controllers/Api/JiraWorkController.php        (new)
+       app/Services/JiraAchievementService.php
+       app/Services/JiraTextParser.php                        (new)
+       config/menu.php
+       routes/api.php
+       database/migrations/2026_12_24_000000_allow_multiple_jira_integrations_per_user.php (new)
+       database/migrations/2026_12_24_000001_seed_jira_board_menu_item.php (new)
+  3. In the backend folder run:
+       php artisan config:clear
+       php artisan route:clear
+       php artisan route:cache
+  4. Build the frontend with "npm run build" and upload it straight after the
+     backend. The old frontend cannot use Jira import with the new backend.
+
+  No new packages. No new .env keys. AI drafts use the existing OpenAI key
+  (OPENAI_REPORT_API_KEY or OCR_OPENAI_API_KEY). Without it, drafts are still made, but as a plain list of the
+  Jira issues.
+
+
+7. CHECKS AFTER RELEASE
+-----------------------
+  [ ] Reload with Ctrl+Shift+R. Achievements and Jira Board are in the menu.
+  [ ] Existing achievements and totals still show.
+  [ ] Add a test achievement, edit it, then delete it.
+  [ ] The saved Jira connection is listed and "Verify Jira" succeeds.
+  [ ] A second Jira connection can be saved.
+  [ ] "Sync & save drafts" creates drafts in the generated list.
+  [ ] A draft can be edited, approved and deleted.
+  [ ] CSV export downloads.
+  [ ] Jira Board opens and lists your spaces.
+
+
+8. ROLLBACK
+-----------
+Put the previous backend and frontend back, then run
+"php artisan route:clear". The database changes can stay in place: the
+previous code works with them.
+
+
+9. KNOWN LIMITS
+---------------
+  - Approving a draft marks it as approved. It does not add it to the
+    achievement timeline.
+  - "Search drafts" only searches the page being shown.
+  - Achievements is not in the Menu Items admin list, so giving the page to
+    another user needs a menu row like the one in STEP 3.
