@@ -32,6 +32,6 @@ export interface GeneratedAchievement {
   issues?: { issue_key: string }[];
 }
 
-export interface JiraSettings { id: number; base_url: string; email: string; jql?: string | null }
+export interface JiraSettings { id: number; base_url: string; email: string; jql?: string | null; workspaces?: { key: string; name: string }[] | null }
 
 export interface JiraDraft { source_key: string; title: string; description: string }

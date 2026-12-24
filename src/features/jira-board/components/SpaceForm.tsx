@@ -23,15 +23,15 @@ export function SpaceForm({ connectionId, onClose, onCreated }: { connectionId: 
       const space = await createJiraSpace(connectionId, { name: name.trim(), key });
       toast.success(`${space.name} created.`);
       onCreated(space);
-    } catch (error) { toast.error(errorText(error, "Unable to create the space.")); setSaving(false); }
+    } catch (error) { toast.error(errorText(error, "Unable to create the workspace.")); setSaving(false); }
   };
 
-  return <Modal isOpen onClose={() => { if (!saving) onClose(); }} title="New Jira space">
+  return <Modal isOpen onClose={() => { if (!saving) onClose(); }} title="New Jira workspace">
     <form onSubmit={submit} className="grid gap-4">
       <Field label="Name"><input required autoFocus maxLength={80} className={fieldClass} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Life Dashboard" /></Field>
       <Field label="Key (starts every issue number, e.g. LD-1)"><input required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" maxLength={10} className={fieldClass} value={key} onChange={(event) => setCustomKey(event.target.value.toUpperCase())} /></Field>
-      <p className="text-xs text-slate-500">Creates a team-managed Kanban space with you as lead. Your Jira account needs the Administer Jira permission.</p>
-      <div className="flex justify-end gap-3"><button type="button" onClick={onClose} disabled={saving} className={outlineButton}>Cancel</button><button type="submit" disabled={saving} className={primaryButton}>{saving ? "Creating…" : "Create space"}</button></div>
+      <p className="text-xs text-slate-500">Creates a team-managed Kanban workspace (Jira calls it a space) with you as lead, and adds it to your list. Your Jira account needs the Administer Jira permission.</p>
+      <div className="flex justify-end gap-3"><button type="button" onClick={onClose} disabled={saving} className={outlineButton}>Cancel</button><button type="submit" disabled={saving} className={primaryButton}>{saving ? "Creating…" : "Create workspace"}</button></div>
     </form>
   </Modal>;
 }

@@ -62,7 +62,7 @@ export function TextToJira({ connectionId, space, epicType, taskType, onClose, o
     <div className="grid gap-4">
       {!groups ? <>
         <Field label="Describe a goal, or paste a list of tasks"><textarea autoFocus rows={8} maxLength={5000} disabled={busy} className={fieldClass} value={text} onChange={(event) => setText(event.target.value)} placeholder="e.g. Build a Jira board in my dashboard where I can see spaces, create epics and edit issues" /></Field>
-        <p className="text-xs text-slate-500">Your text is sent to the AI service to draft {epicType ? "an epic and its tasks" : "tasks (this space has no epics)"}. You review everything before it goes to Jira.</p>
+        <p className="text-xs text-slate-500">Your text is sent to the AI service to draft {epicType ? "an epic and its tasks" : "tasks (this workspace has no epics)"}. You review everything before it goes to Jira.</p>
         <div className="flex justify-end gap-3"><button type="button" onClick={onClose} disabled={busy} className={outlineButton}>Cancel</button><button type="button" onClick={() => void generate()} disabled={busy || text.trim().length < 3} className={primaryButton}><Sparkles size={16} />{busy ? "Drafting…" : "Generate"}</button></div>
       </> : <>
         {groups.map((group, index) => <fieldset key={index} disabled={busy} className="grid gap-2 rounded-xl border border-slate-200 p-4">

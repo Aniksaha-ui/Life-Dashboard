@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "react-hot-toast";
 import { DateRangePicker } from "../../../components/DateRangePicker";
+import { SelectDropdown } from "../../../components/SelectDropdown";
 import {
   errorText,
   Field,
@@ -110,13 +111,18 @@ const typeOf = (row: Row, data?: SpaceData) =>
 export function BulkTaskLog({
   connectionId,
   spaces,
+  space,
+  onSpaceChange,
   openSpace,
   onCreated,
 }: {
   connectionId: number;
   spaces: JiraProject[];
+  /** Key of the workspace chosen in this form, or "". The page lists its issues. */
+  space: string;
+  onSpaceChange: (key: string) => void;
   openSpace: ({ key: string } & SpaceData) | null;
-  onCreated: () => void;
+  onCreated: (spaces: string[]) => void;
 }) {
   const [textOpen, setTextOpen] = useState(true);
   const [text, setText] = useState("");
@@ -141,18 +147,32 @@ export function BulkTaskLog({
       list.map((row) => (row.id === id ? { ...row, ...values } : row)),
     );
 
-  const chooseSpace = async (id: number, space: string) => {
-    change(id, { space, epic: "", typeId: "" });
-    if (!space || dataFor(space)) return;
+  /** The form's workspace applies to every task; one task can still be moved in its own row. */
+  const chooseForAll = (key: string) => {
+    setRows((list) =>
+      list.map((row) => ({ ...row, space: key, epic: "", typeId: "" })),
+    );
+    onSpaceChange(key);
+  };
+
+  /** False when the workspace's task types and epics could not be loaded. */
+  const loadSpace = async (space: string) => {
+    if (!space || dataFor(space)) return true;
     try {
       const [types, issues] = await Promise.all([
         getJiraIssueTypes(connectionId, space),
         getJiraIssues(connectionId, space),
       ]);
       setLoaded((all) => ({ ...all, [space]: { types, issues } }));
+      return true;
     } catch (error) {
-      toast.error(errorText(error, "Unable to load that space."));
+      toast.error(errorText(error, "Unable to load that workspace."));
+      return false;
     }
+  };
+  const chooseSpace = (id: number, space: string) => {
+    change(id, { space, epic: "", typeId: "" });
+    void loadSpace(space);
   };
 
   const preview = async () => {
@@ -166,11 +186,15 @@ export function BulkTaskLog({
     }
   };
 
-  const fill = () => {
-    if (!days) return;
+  const fill = async () => {
+    if (!days || !space) return;
+    setBusy(true);
+    const ready = await loadSpace(space);
+    setBusy(false);
+    if (!ready) return;
     const filled = days.flatMap((day) =>
       day.tasks.map((task): Row => ({
-        ...blankRow(openSpace?.key ?? ""),
+        ...blankRow(space),
         status: task.status,
         title: task.summary,
         start: day.date,
@@ -188,12 +212,13 @@ export function BulkTaskLog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (rows.some((row) => !typeOf(row, dataFor(spaceOf(row))))) {
-      toast.error("Choose a space and task type for every row.");
+      toast.error("Choose a workspace and task type for every row.");
       return;
     }
     setBusy(true);
     const warnings: string[] = [];
     let created = 0;
+    const createdIn: string[] = [];
     try {
       for (const row of rows) {
         const space = spaceOf(row);
@@ -212,6 +237,7 @@ export function BulkTaskLog({
           spent_minutes: toMinutes(row.spent),
         });
         created++;
+        createdIn.push(space);
         if (result.warning) warnings.push(result.warning);
         setRows((list) => list.filter((item) => item.id !== row.id)); // a retry after a failure must not create this one again
       }
@@ -230,7 +256,7 @@ export function BulkTaskLog({
           duration: 12000,
           style: { whiteSpace: "pre-line" },
         });
-      if (created) onCreated();
+      if (created) onCreated(createdIn);
       setBusy(false);
     }
   };
@@ -243,18 +269,44 @@ export function BulkTaskLog({
             Create tasks & log in bulk
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Add several tasks and log their time, by hand or from a text log.
+            Choose the workspace, write your log, preview it, then check the
+            filled tasks and submit.
           </p>
         </div>
         <button
           type="button"
-          aria-expanded={textOpen}
           onClick={() => setTextOpen(!textOpen)}
-          className={textOpen ? primaryButton : outlineButton}
+          disabled={busy}
+          className={outlineButton}
         >
-          Text log
+          {!textOpen
+            ? "Write a text log"
+            : rows.some((row) => row.title.trim())
+              ? "Back to tasks"
+              : "Enter by hand"}
         </button>
       </div>
+
+      <SelectDropdown
+        label="Workspace"
+        value={space}
+        onChange={chooseForAll}
+        searchable
+        placeholder="Choose a workspace"
+        disabled={busy}
+        options={spaces.map((item) => ({
+          value: item.key,
+          label: item.name,
+          badge: item.key,
+        }))}
+        className="mt-5 w-full sm:max-w-md"
+      />
+      {!textOpen && rows.length > 1 && (
+        <p className="mt-2 text-xs text-slate-500">
+          Changing this moves every task below. To move only one, change it in
+          its row.
+        </p>
+      )}
 
       {textOpen && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -316,18 +368,29 @@ export function BulkTaskLog({
               ))}
             </div>
           )}
-          <div className="mt-3 flex justify-end gap-3">
+          <div className="mt-3 flex flex-wrap items-end justify-end gap-3">
             {days ? (
               <>
+                {!space && (
+                  <p className="mr-auto text-sm text-slate-600">
+                    Choose a workspace above to fill the tasks.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => setDays(null)}
+                  disabled={busy}
                   className={outlineButton}
                 >
                   Back to edit
                 </button>
-                <button type="button" onClick={fill} className={primaryButton}>
-                  Confirm & fill
+                <button
+                  type="button"
+                  onClick={() => void fill()}
+                  disabled={busy || !space}
+                  className={primaryButton}
+                >
+                  {busy ? "Filling…" : "Confirm & fill"}
                 </button>
               </>
             ) : (
@@ -344,191 +407,194 @@ export function BulkTaskLog({
         </div>
       )}
 
-      <form onSubmit={submit} className="mt-4">
-        <fieldset disabled={busy} className="grid min-w-0 gap-3">
-          {rows.map((row, index) => {
-            const space = spaceOf(row);
-            const data = dataFor(space);
-            const status =
-              STATUSES.find((item) => item.value === row.status) ?? STATUSES[0];
-            const nextStatus =
-              STATUSES[(STATUSES.indexOf(status) + 1) % STATUSES.length];
-            return (
-              <div
-                key={row.id}
-                role="group"
-                aria-label={`Task ${index + 1}`}
-                className="grid items-end gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.8fr)_13rem_5.5rem_5.5rem_4.75rem] 2xl:rounded-none 2xl:border-x-0 2xl:border-t-0 2xl:px-0 2xl:pt-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => change(row.id, { status: nextStatus.value })}
-                  title={`${status.label}. Click for ${nextStatus.label}.`}
-                  aria-label={`Status: ${status.label}. Change to ${nextStatus.label}`}
-                  className={`h-9 rounded-full px-4 text-sm font-semibold ${status.tone}`}
+      {!textOpen && (
+        <form onSubmit={submit} className="mt-4">
+          <fieldset disabled={busy} className="grid min-w-0 gap-3">
+            {rows.map((row, index) => {
+              const space = spaceOf(row);
+              const data = dataFor(space);
+              const status =
+                STATUSES.find((item) => item.value === row.status) ??
+                STATUSES[0];
+              const nextStatus =
+                STATUSES[(STATUSES.indexOf(status) + 1) % STATUSES.length];
+              return (
+                <div
+                  key={row.id}
+                  role="group"
+                  aria-label={`Task ${index + 1}`}
+                  className="grid items-end gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.8fr)_13rem_5.5rem_5.5rem_4.75rem] 2xl:rounded-none 2xl:border-x-0 2xl:border-t-0 2xl:px-0 2xl:pt-0"
                 >
-                  {status.letter}
-                </button>
-                <Field label="Space">
-                  <select
-                    required
-                    className={fieldClass}
-                    value={space}
-                    onChange={(event) =>
-                      void chooseSpace(row.id, event.target.value)
-                    }
+                  <button
+                    type="button"
+                    onClick={() => change(row.id, { status: nextStatus.value })}
+                    title={`${status.label}. Click for ${nextStatus.label}.`}
+                    aria-label={`Status: ${status.label}. Change to ${nextStatus.label}`}
+                    className={`h-9 rounded-full px-4 text-sm font-semibold ${status.tone}`}
                   >
-                    <option value="">Choose</option>
-                    {spaces.map((item) => (
-                      <option key={item.key} value={item.key}>
-                        {item.key} — {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Epic">
-                  <select
-                    className={fieldClass}
-                    disabled={!data}
-                    value={row.epic}
-                    onChange={(event) =>
-                      change(row.id, { epic: event.target.value, space })
-                    }
-                  >
-                    <option value="">
-                      {space && !data ? "Loading…" : "None"}
-                    </option>
-                    {data?.issues
-                      .filter((issue) => isEpic(issue.type))
-                      .map((issue) => (
-                        <option key={issue.key} value={issue.key}>
-                          {issue.key} — {issue.summary}
+                    {status.letter}
+                  </button>
+                  <Field label="Workspace">
+                    <select
+                      required
+                      className={fieldClass}
+                      value={space}
+                      onChange={(event) =>
+                        chooseSpace(row.id, event.target.value)
+                      }
+                    >
+                      <option value="">Choose</option>
+                      {spaces.map((item) => (
+                        <option key={item.key} value={item.key}>
+                          {item.key} — {item.name}
                         </option>
                       ))}
-                  </select>
-                </Field>
-                <Field label="Task type">
-                  <select
-                    required
-                    className={fieldClass}
-                    disabled={!data}
-                    value={typeOf(row, data)}
-                    onChange={(event) =>
-                      change(row.id, { typeId: event.target.value, space })
-                    }
-                  >
-                    {taskTypes(data).map((type) => (
-                      <option key={type.id} value={type.id}>
-                        {type.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Title">
-                  <input
-                    required
-                    pattern=".*\S.*"
-                    title="Enter a title"
-                    maxLength={255}
-                    className={fieldClass}
-                    value={row.title}
-                    onChange={(event) =>
-                      change(row.id, { title: event.target.value, space })
-                    }
-                  />
-                </Field>
-                <DateRangePicker
-                  label="Start - due date"
-                  className="mb-0"
-                  usePortal
-                  value={{ startDate: row.start, endDate: row.due }}
-                  onChange={(range) =>
-                    change(row.id, {
-                      start: range.startDate,
-                      due: range.endDate,
-                    })
-                  }
-                />
-                <Field label="Estimate">
-                  <input
-                    pattern={DURATION}
-                    title="For example 1h, 30m or 1h 30m"
-                    placeholder="1h 30m"
-                    className={fieldClass}
-                    value={row.estimate}
-                    onChange={(event) =>
-                      change(row.id, { estimate: event.target.value })
-                    }
-                  />
-                </Field>
-                <Field label="Time spent">
-                  <input
-                    pattern={DURATION}
-                    title="For example 1h, 30m or 1h 30m"
-                    placeholder="1h"
-                    className={fieldClass}
-                    value={row.spent}
-                    onChange={(event) =>
-                      change(row.id, { spent: event.target.value })
-                    }
-                  />
-                </Field>
-                <div className="flex justify-end gap-1">
-                  {rows.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRows(rows.filter((item) => item.id !== row.id))
-                      }
-                      aria-label={`Remove task ${index + 1}`}
-                      className="rounded-lg bg-rose-600 p-2.5 text-white hover:bg-rose-700"
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
-                  {index === rows.length - 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRows([
-                          ...rows,
-                          {
-                            ...blankRow(space),
-                            epic: row.epic,
-                            typeId: row.typeId,
-                          },
-                        ])
-                      }
-                      aria-label="Add another task"
-                      className="rounded-lg bg-primary-600 p-2.5 text-white hover:bg-primary-700"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  )}
-                </div>
-                <div className="col-span-full">
-                  <Field label="Description (optional)">
-                    <textarea
-                      rows={2}
-                      maxLength={20000}
-                      className={`${fieldClass} resize-y`}
-                      value={row.description}
+                    </select>
+                  </Field>
+                  <Field label="Epic">
+                    <select
+                      className={fieldClass}
+                      disabled={!data}
+                      value={row.epic}
                       onChange={(event) =>
-                        change(row.id, { description: event.target.value })
+                        change(row.id, { epic: event.target.value, space })
+                      }
+                    >
+                      <option value="">
+                        {space && !data ? "Loading…" : "None"}
+                      </option>
+                      {data?.issues
+                        .filter((issue) => isEpic(issue.type))
+                        .map((issue) => (
+                          <option key={issue.key} value={issue.key}>
+                            {issue.key} — {issue.summary}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                  <Field label="Task type">
+                    <select
+                      required
+                      className={fieldClass}
+                      disabled={!data}
+                      value={typeOf(row, data)}
+                      onChange={(event) =>
+                        change(row.id, { typeId: event.target.value, space })
+                      }
+                    >
+                      {taskTypes(data).map((type) => (
+                        <option key={type.id} value={type.id}>
+                          {type.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Title">
+                    <input
+                      required
+                      pattern=".*\S.*"
+                      title="Enter a title"
+                      maxLength={255}
+                      className={fieldClass}
+                      value={row.title}
+                      onChange={(event) =>
+                        change(row.id, { title: event.target.value, space })
                       }
                     />
                   </Field>
+                  <DateRangePicker
+                    label="Start - due date"
+                    className="mb-0"
+                    usePortal
+                    value={{ startDate: row.start, endDate: row.due }}
+                    onChange={(range) =>
+                      change(row.id, {
+                        start: range.startDate,
+                        due: range.endDate,
+                      })
+                    }
+                  />
+                  <Field label="Estimate">
+                    <input
+                      pattern={DURATION}
+                      title="For example 1h, 30m or 1h 30m"
+                      placeholder="1h 30m"
+                      className={fieldClass}
+                      value={row.estimate}
+                      onChange={(event) =>
+                        change(row.id, { estimate: event.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Time spent">
+                    <input
+                      pattern={DURATION}
+                      title="For example 1h, 30m or 1h 30m"
+                      placeholder="1h"
+                      className={fieldClass}
+                      value={row.spent}
+                      onChange={(event) =>
+                        change(row.id, { spent: event.target.value })
+                      }
+                    />
+                  </Field>
+                  <div className="flex justify-end gap-1">
+                    {rows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRows(rows.filter((item) => item.id !== row.id))
+                        }
+                        aria-label={`Remove task ${index + 1}`}
+                        className="rounded-lg bg-rose-600 p-2.5 text-white hover:bg-rose-700"
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                    {index === rows.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRows([
+                            ...rows,
+                            {
+                              ...blankRow(space),
+                              epic: row.epic,
+                              typeId: row.typeId,
+                            },
+                          ])
+                        }
+                        aria-label="Add another task"
+                        className="rounded-lg bg-primary-600 p-2.5 text-white hover:bg-primary-700"
+                      >
+                        <Plus size={16} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="col-span-full">
+                    <Field label="Description (optional)">
+                      <textarea
+                        rows={2}
+                        maxLength={20000}
+                        className={`${fieldClass} resize-y`}
+                        value={row.description}
+                        onChange={(event) =>
+                          change(row.id, { description: event.target.value })
+                        }
+                      />
+                    </Field>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </fieldset>
-        <div className="mt-4 flex justify-end">
-          <button type="submit" disabled={busy} className={primaryButton}>
-            {busy ? "Working…" : "Submit"}
-          </button>
-        </div>
-      </form>
+              );
+            })}
+          </fieldset>
+          <div className="mt-4 flex justify-end">
+            <button type="submit" disabled={busy} className={primaryButton}>
+              {busy ? "Working…" : "Submit"}
+            </button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

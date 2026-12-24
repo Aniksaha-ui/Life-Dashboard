@@ -3,7 +3,7 @@ import { json, request } from "../../achievements/api/queries";
 export interface JiraStatus { id: string; name: string }
 export interface JiraIssueType { id: string; name: string; subtask: boolean; statuses: JiraStatus[] }
 /** A Jira space; Jira's API still calls it a project. */
-export interface JiraProject { key: string; name: string; type: string | null }
+export interface JiraProject { key: string; name: string; type?: string | null }
 export interface JiraIssue { key: string; summary: string; type: string | null; status: string | null; status_category: string | null; parent_key: string | null; parent_summary: string | null; assignee: string | null; updated: string | null }
 export interface JiraTransition { id: string; name: string; to: string | null }
 /** The same three categories exist on every Jira site, whatever its statuses are called. */
@@ -26,6 +26,7 @@ export interface JiraDraftGroup { epic: string; description: string; tasks: Jira
 export interface JiraIssueDetails { summary: string; description: string; has_formatting: boolean; parent_key: string | null }
 
 export const createJiraSpace = (connection_id: number, values: { name: string; key: string }) => request<JiraProject>("/jira-work/projects", json("POST", { ...values, connection_id }));
+export const saveJiraWorkspaces = (connection_id: number, workspaces: { key: string; name: string }[]) => request<JiraProject[]>("/jira-work/workspaces", json("PUT", { connection_id, workspaces }));
 export const readJiraLog = (text: string) => request<JiraLogDay[]>("/jira-work/read-log", json("POST", { text }));
 export const draftJiraWork = (text: string) => request<JiraDraftGroup[]>("/jira-work/draft", json("POST", { text }));
 export const getJiraIssue = (connection_id: number, key: string) => request<JiraIssueDetails>(`/jira-work/issues/${encodeURIComponent(key)}?${q({ connection_id })}`);

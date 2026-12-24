@@ -24,6 +24,7 @@ import { ExpenseTransactionsPage } from "../features/expense-transactions";
 import { ExperiencesPage } from "../features/experiences";
 import { FileManagerPage } from "../features/file-manager";
 import { FinancialIntelligencePage } from "../features/financial-intelligence";
+import { HomePage } from "../features/home";
 import { JiraBoardPage } from "../features/jira-board";
 import { MenuItemsPage } from "../features/menu-items";
 import { TasksHabitsPage } from "../features/tasks-habits";
@@ -86,6 +87,7 @@ function LastVisitedRouteRedirect() {
 }
 
 const routes: RouteObject[] = [
+  { path: "/home", element: <HomePage /> },
   {
     path: "/login",
     element: (
