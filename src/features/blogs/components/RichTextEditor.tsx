@@ -1,3 +1,4 @@
+import DOMPurify from "dompurify";
 import { useEffect, useRef } from "react";
 
 const commands = [
@@ -12,7 +13,7 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
   const editor = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (editor.current && editor.current.innerHTML !== value) editor.current.innerHTML = value;
+    if (editor.current && editor.current.innerHTML !== value) editor.current.innerHTML = DOMPurify.sanitize(value);
   }, [value]);
 
   const run = (command: string) => {
