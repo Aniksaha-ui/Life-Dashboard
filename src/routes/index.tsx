@@ -18,6 +18,7 @@ import BlogEditorPage from "../features/blogs/BlogEditorPage";
 import { BudgetsPage } from "../features/budgets";
 import { CategoriesPage } from "../features/categories";
 import { DailyBriefingPage } from "../features/daily-briefing";
+import { DeveloperLogsPage } from "../features/developer-logs";
 import { DocumentVaultPage } from "../features/document-vault";
 import { ExpenseTransactionsPage } from "../features/expense-transactions";
 import { ExperiencesPage } from "../features/experiences";
@@ -128,6 +129,7 @@ const routes: RouteObject[] = [
               { path: "testimonials", element: <TestimonialsPage /> },
               { path: "trainings", element: <TrainingsPage /> },
               { path: "services", element: <ServicesPage /> },
+              { path: "developer-logs", element: <DeveloperLogsPage /> },
               { path: "menu-items", element: <MenuItemsPage /> },
               { path: "file-manager", element: <FileManagerPage /> },
               {

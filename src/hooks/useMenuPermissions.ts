@@ -39,6 +39,7 @@ export const KNOWN_APP_PATHS = [
   "/report-delivery/run-jobs",
   "/reports",
   "/menu-items",
+  "/developer-logs",
 ] as const;
 
 const PATHS_BY_SPECIFICITY = [...KNOWN_APP_PATHS].sort(

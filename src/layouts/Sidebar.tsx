@@ -29,6 +29,7 @@ import {
   ListChecks,
   ShieldCheck,
   SquareKanban,
+  ScrollText,
 } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -92,6 +93,7 @@ const navItems = [
   },
   { group: "Tools", to: "/reports", icon: BarChart3, label: "Reports" },
   { group: "Tools", to: "/menu-items", icon: ListTree, label: "Menu Items" },
+  { group: "Developer", to: "/developer-logs", icon: ScrollText, label: "Developer Logs" },
 ];
 
 interface SidebarProps {
