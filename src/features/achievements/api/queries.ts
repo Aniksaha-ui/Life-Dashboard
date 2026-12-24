@@ -23,7 +23,7 @@ const send = async (path: string, init?: RequestInit) => {
   return fetch(`${baseUrl()}${path}`, { ...init, headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...init?.headers } });
 };
 
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+export const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const response = await send(path, init);
   const payload = await response.json().catch(() => null);
   if (isUnauthenticatedResponse(response, payload)) { endUnauthenticatedSession(); throw new Error("Your session has expired. Please sign in again."); }
@@ -37,7 +37,7 @@ const collection = <T>(response: T[] | { data?: T[]; current_page?: number; last
   return { rows, pagination: { currentPage: response.current_page ?? 1, lastPage: response.last_page ?? 1, total: response.total ?? rows.length, from: response.from ?? 0, to: response.to ?? rows.length } };
 };
 
-const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
+export const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 /** Shared by the list, stats and CSV export so the three always agree on the filter. */
 const filterParams = ({ type, year, startDate, endDate }: Omit<AchievementFilters, "page">) => {
@@ -82,8 +82,8 @@ export const getGeneratedAchievements = async (page: number) => collection(await
 export const updateGeneratedAchievement = (id: GeneratedAchievement["id"], values: Partial<GeneratedAchievement>) => request(`/jira-achievements/generated/${id}`, json("PUT", values));
 export const deleteGeneratedAchievement = (id: GeneratedAchievement["id"]) => request(`/jira-achievements/generated/${id}`, json("DELETE"));
 
-export const getJiraSettings = () => request<JiraSettings | null>("/jira-achievements");
-export const saveJiraSettings = (values: Record<string, string>) => request("/jira-achievements", json("PUT", values));
-export const verifyJira = () => request<{ display_name: string; visible_project_count: number; projects?: { key?: string }[] }>("/jira-achievements/verify", json("POST"));
-export const previewJira = (range: { start_date: string; end_date: string }) => request<{ achievements?: JiraDraft[] }>("/jira-achievements/preview", json("POST", range));
-export const syncJira = (range: { start_date: string; end_date: string }) => request<{ achievements?: JiraDraft[]; issues_synced?: number }>("/jira-achievements/sync-generate", json("POST", range));
+export const getJiraSettings = () => request<JiraSettings[]>("/jira-achievements");
+export const saveJiraSettings = (values: Record<string, string | number | undefined>) => request<{ id: number }>("/jira-achievements", json("PUT", values));
+export const verifyJira = (connection_id: number) => request<{ display_name: string; visible_project_count: number; projects?: { key?: string }[] }>("/jira-achievements/verify", json("POST", { connection_id }));
+export const previewJira = (connection_id: number, range: { start_date: string; end_date: string }) => request<{ achievements?: JiraDraft[] }>("/jira-achievements/preview", json("POST", { ...range, connection_id }));
+export const syncJira = (connection_id: number, range: { start_date: string; end_date: string }) => request<{ achievements?: JiraDraft[]; issues_synced?: number }>("/jira-achievements/sync-generate", json("POST", { ...range, connection_id }));

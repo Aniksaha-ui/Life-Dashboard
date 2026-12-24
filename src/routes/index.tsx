@@ -23,6 +23,7 @@ import { ExpenseTransactionsPage } from "../features/expense-transactions";
 import { ExperiencesPage } from "../features/experiences";
 import { FileManagerPage } from "../features/file-manager";
 import { FinancialIntelligencePage } from "../features/financial-intelligence";
+import { JiraBoardPage } from "../features/jira-board";
 import { MenuItemsPage } from "../features/menu-items";
 import { TasksHabitsPage } from "../features/tasks-habits";
 import { ProjectsPage } from "../features/projects";
@@ -115,6 +116,7 @@ const routes: RouteObject[] = [
               { path: "daily-briefing", element: <DailyBriefingPage /> },
               { path: "tasks-habits", element: <TasksHabitsPage /> },
               { path: "document-vault", element: <DocumentVaultPage /> },
+              { path: "jira-board", element: <JiraBoardPage /> },
               { path: "blogs", element: <BlogsPage /> },
               { path: "blogs/new", element: <BlogEditorPage /> },
               { path: "blogs/:blogId/edit", element: <BlogEditorPage /> },

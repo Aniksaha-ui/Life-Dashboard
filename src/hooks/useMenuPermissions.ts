@@ -24,6 +24,7 @@ export const KNOWN_APP_PATHS = [
   "/daily-briefing",
   "/tasks-habits",
   "/document-vault",
+  "/jira-board",
   "/blogs",
   "/publications",
   "/experiences",

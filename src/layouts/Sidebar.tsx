@@ -28,6 +28,7 @@ import {
   Sunrise,
   ListChecks,
   ShieldCheck,
+  SquareKanban,
 } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -54,6 +55,7 @@ const navItems = [
   { group: "Life", to: "/daily-briefing", icon: Sunrise, label: "Daily Briefing" },
   { group: "Life", to: "/tasks-habits", icon: ListChecks, label: "Tasks & Habits" },
   { group: "Life", to: "/document-vault", icon: ShieldCheck, label: "Document Vault" },
+  { group: "Life", to: "/jira-board", icon: SquareKanban, label: "Jira Board" },
   {
     group: "Portfolio",
     icon: Briefcase,
